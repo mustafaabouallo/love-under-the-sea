@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سمكة في البحر · Fish in the Sea</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #04263b;
+    font-family: "Segoe UI", system-ui, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100dvh; }
+  .caption {
+    position: fixed;
+    left: 0; right: 0; bottom: clamp(18px, 5vh, 48px);
+    text-align: center;
+    color: rgba(210,240,255,0.85);
+    pointer-events: none;
+    user-select: none;
+    text-shadow: 0 2px 18px rgba(0,40,70,0.8);
+  }
+  .caption .initials {
+    font-family: "Gabriola", "Segoe Script", "Brush Script MT", cursive;
+    font-size: clamp(1.5rem, 4.5vw, 2.5rem);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: #fff;
+    margin-bottom: 0.3rem;
+    text-shadow: 0 2px 22px rgba(255,90,120,0.6), 0 0 40px rgba(255,150,60,0.35);
+  }
+  .caption .initials .ih {
+    display: inline-block;
+    font-size: 0.8em;
+    animation: hb 1.15s ease-in-out infinite;
+  }
+  @keyframes hb {
+    0%, 100% { transform: scale(1); }
+    15% { transform: scale(1.25); }
+    30% { transform: scale(1.05); }
+    45% { transform: scale(1.18); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .caption .initials .ih { animation: none; }
+  }
+  .caption h1 {
+    margin: 0; font-weight: 300;
+    font-size: clamp(1.3rem, 4vw, 2.4rem);
+    letter-spacing: 0.02em;
+  }
+  .caption p {
+    margin: 0.4rem 0 0;
+    font-size: clamp(0.65rem, 2vw, 0.82rem);
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    padding-inline-start: 0.4em;
+    color: rgba(150,200,225,0.7);
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="caption">
+  <div class="initials">M <span class="ih">❤️</span> S</div>
+  <h1>الأسد بيحب السمكة 🦁❤️🐟</h1>
+  <p>a love story on repeat</p>
+</div>
+
+<script>
+(function () {
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let W, H, DPR;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = canvas.clientWidth; H = canvas.clientHeight;
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    seed();
+  }
+
+  // ---- background elements ----
+  let bubbles = [], plankton = [], weeds = [];
+  function seed() {
+    bubbles = [];
+    for (let i = 0; i < 40; i++) {
+      bubbles.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: 1.5 + Math.random() * 5,
+        sp: 8 + Math.random() * 26,
+        wob: Math.random() * Math.PI * 2
+      });
+    }
+    plankton = [];
+    for (let i = 0; i < 60; i++) {
+      plankton.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: 0.4 + Math.random() * 1.4,
+        ph: Math.random() * Math.PI * 2
+      });
+    }
+    weeds = [];
+    const n = Math.max(5, Math.floor(W / 150));
+    for (let i = 0; i < n; i++) {
+      weeds.push({
+        x: (i + 0.5) * (W / n) + (Math.random() * 40 - 20),
+        h: H * (0.18 + Math.random() * 0.22),
+        w: 6 + Math.random() * 8,
+        ph: Math.random() * Math.PI * 2,
+        hue: 150 + Math.random() * 40
+      });
+    }
+    seedHeart();
+  }
+
+  // ---- the pulsing heart (particles) ----
+  function heartPoint(t) {
+    const x = 16 * Math.pow(Math.sin(t), 3);
+    const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+    return { x, y };
+  }
+  let heartParts = [];
+  function seedHeart() {
+    heartParts = [];
+    for (let i = 0; i < 150; i++) {
+      const a = (i / 150) * Math.PI * 2;
+      const p = heartPoint(a);
+      heartParts.push({ bx: p.x, by: p.y, ph: Math.random() * Math.PI * 2,
+        sp: 0.6 + Math.random() * 0.8, r: 1 + Math.random() * 1.3, edge: true, hue: 340 + Math.random() * 20 });
+    }
+    for (let i = 0; i < 320; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const e = heartPoint(a);
+      const k = Math.sqrt(Math.random()) * 0.92;
+      heartParts.push({ bx: e.x * k, by: e.y * k, ph: Math.random() * Math.PI * 2,
+        sp: 0.5 + Math.random() * 0.7, r: 0.6 + Math.random() * 1.1, edge: false, hue: 335 + Math.random() * 30 });
+    }
+  }
+  function beat(time) {
+    const period = 1.15;
+    const phase = (time % period) / period;
+    function thump(c, w, a) { const d = (phase - c) / w; return a * Math.exp(-d * d); }
+    return 1.0 + thump(0.10, 0.055, 0.16) + thump(0.28, 0.07, 0.10);
+  }
+  function drawHeart(t) {
+    const hx = W / 2, hy = H * 0.42;
+    const pulse = reduce ? 1 : beat(t);
+    const scale = (Math.min(W, H) / 60) * pulse;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    // halo
+    const glowR = 11 * scale;
+    const g = ctx.createRadialGradient(hx, hy, glowR * 0.15, hx, hy, glowR);
+    g.addColorStop(0, "rgba(255,60,110,0.30)");
+    g.addColorStop(0.5, "rgba(255,60,110,0.08)");
+    g.addColorStop(1, "rgba(255,60,110,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(hx, hy, glowR, 0, Math.PI * 2); ctx.fill();
+    for (const p of heartParts) {
+      let jx = 0, jy = 0;
+      if (!reduce) { jx = Math.cos(t * p.sp + p.ph) * 0.3; jy = Math.sin(t * p.sp * 1.3 + p.ph) * 0.3; }
+      const x = hx + (p.bx + jx) * scale;
+      const y = hy + (p.by + jy) * scale;
+      const tw = 0.55 + 0.45 * Math.sin(t * 3 + p.ph);
+      const alpha = p.edge ? 0.85 * (0.6 + 0.4 * tw) : 0.5 * (0.4 + 0.6 * tw);
+      ctx.fillStyle = "hsla(" + p.hue.toFixed(0) + ",100%," + (p.edge ? 68 : 60) + "%," + alpha.toFixed(3) + ")";
+      ctx.beginPath(); ctx.arc(x, y, p.r * (0.9 + 0.2 * pulse), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ---- the fish ----
+  const fish = {
+    x: 0, y: 0, dir: 1, speed: 90,
+    baseY: 0, bob: 0, len: 1
+  };
+  function resetFish() {
+    fish.len = Math.min(W, H) / 8;
+    fish.baseY = H * (0.35 + Math.random() * 0.3);
+    fish.x = -fish.len * 2;
+    fish.dir = 1;
+  }
+
+  function drawFish(t) {
+    const L = fish.len;
+    const wag = reduce ? 0 : Math.sin(t * 6) * 0.5;
+    ctx.save();
+    ctx.translate(fish.x, fish.y);
+    ctx.scale(fish.dir, 1);
+
+    // glow
+    ctx.shadowColor = "rgba(255,170,80,0.55)";
+    ctx.shadowBlur = 24;
+
+    // tail (wags)
+    ctx.save();
+    ctx.translate(-L * 0.62, 0);
+    ctx.rotate(wag * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-L * 0.42, -L * 0.34);
+    ctx.quadraticCurveTo(-L * 0.30, 0, -L * 0.42, L * 0.34);
+    ctx.closePath();
+    const tg = ctx.createLinearGradient(-L * 0.42, 0, 0, 0);
+    tg.addColorStop(0, "#ff7a3d");
+    tg.addColorStop(1, "#ffb347");
+    ctx.fillStyle = tg;
+    ctx.fill();
+    ctx.restore();
+
+    // top & bottom fins
+    ctx.fillStyle = "rgba(255,140,60,0.9)";
+    ctx.beginPath();
+    ctx.moveTo(L * 0.02, -L * 0.24);
+    ctx.quadraticCurveTo(L * 0.22, -L * 0.55, L * 0.30, -L * 0.2);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.05, L * 0.22);
+    ctx.quadraticCurveTo(L * 0.05, L * 0.5, L * 0.22, L * 0.22);
+    ctx.closePath(); ctx.fill();
+
+    // body
+    ctx.beginPath();
+    ctx.moveTo(L * 0.7, 0);
+    ctx.quadraticCurveTo(L * 0.2, -L * 0.42, -L * 0.55, 0);
+    ctx.quadraticCurveTo(L * 0.2, L * 0.42, L * 0.7, 0);
+    ctx.closePath();
+    const bg = ctx.createLinearGradient(0, -L * 0.4, 0, L * 0.4);
+    bg.addColorStop(0, "#ffd27a");
+    bg.addColorStop(0.5, "#ff9a3c");
+    bg.addColorStop(1, "#ef7226");
+    ctx.fillStyle = bg;
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+
+    // stripes
+    ctx.strokeStyle = "rgba(220,90,20,0.4)";
+    ctx.lineWidth = L * 0.05;
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath();
+      ctx.moveTo(L * (0.1 + i * 0.16), -L * 0.28);
+      ctx.quadraticCurveTo(L * (0.02 + i * 0.16), 0, L * (0.1 + i * 0.16), L * 0.28);
+      ctx.stroke();
+    }
+
+    // eye
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(L * 0.42, -L * 0.06, L * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1b2a33";
+    ctx.beginPath();
+    ctx.arc(L * 0.45, -L * 0.06, L * 0.045, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // ---- the lion in love (yes, swimming) ----
+  let met = false;    // have they reached each other for the hug?
+  let hugTime = 0;    // seconds spent hugging (loops after a while)
+  const lion = { x: 0, y: 0, dir: 1, speed: 70, baseY: 0, size: 1 };
+  function resetLion() {
+    lion.size = Math.min(W, H) / 7;
+    lion.baseY = H * 0.62;
+    lion.x = W + lion.size;
+    lion.dir = -1;
+  }
+  function drawLion(t) {
+    const S = lion.size;
+    const paddle = reduce ? 0 : Math.sin(t * 5) * 0.35;
+    ctx.save();
+    ctx.translate(lion.x, lion.y);
+    ctx.scale(lion.dir, 1);
+
+    // little swimming paws
+    ctx.fillStyle = "#e39a3b";
+    for (const px of [-0.28, 0.18]) {
+      ctx.save();
+      ctx.translate(px * S, S * 0.34);
+      ctx.rotate(paddle * (px < 0 ? 1 : -1));
+      ctx.beginPath();
+      ctx.ellipse(0, S * 0.12, S * 0.09, S * 0.16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // tail with tuft
+    ctx.strokeStyle = "#e39a3b";
+    ctx.lineWidth = S * 0.06; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-S * 0.34, S * 0.05);
+    const tw = reduce ? 0 : Math.sin(t * 3) * S * 0.12;
+    ctx.quadraticCurveTo(-S * 0.6, S * 0.1 + tw, -S * 0.62, -S * 0.15 + tw);
+    ctx.stroke();
+    ctx.fillStyle = "#b06a1f";
+    ctx.beginPath();
+    ctx.arc(-S * 0.62, -S * 0.18 + tw, S * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+
+    // body
+    ctx.fillStyle = "#eaa64a";
+    ctx.beginPath();
+    ctx.ellipse(-S * 0.05, S * 0.12, S * 0.34, S * 0.26, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // mane (fluffy ring)
+    const maneR = S * 0.42;
+    ctx.fillStyle = "#c47a24";
+    const spikes = 16;
+    ctx.beginPath();
+    for (let i = 0; i <= spikes; i++) {
+      const a = (i / spikes) * Math.PI * 2;
+      const rr = maneR * (i % 2 === 0 ? 1 : 0.78);
+      const x = S * 0.28 + Math.cos(a) * rr;
+      const y = -S * 0.12 + Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.fill();
+
+    // face
+    ctx.fillStyle = "#f6c46a";
+    ctx.beginPath();
+    ctx.arc(S * 0.28, -S * 0.12, S * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ears
+    ctx.fillStyle = "#eaa64a";
+    for (const ex of [0.1, 0.46]) {
+      ctx.beginPath();
+      ctx.arc(S * ex, -S * 0.36, S * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // eyes (looking at the fish, hearts in eyes vibe)
+    ctx.fillStyle = "#3a2410";
+    ctx.beginPath(); ctx.arc(S * 0.20, -S * 0.15, S * 0.035, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(S * 0.37, -S * 0.15, S * 0.035, 0, Math.PI * 2); ctx.fill();
+
+    // muzzle
+    ctx.fillStyle = "#fff0d0";
+    ctx.beginPath();
+    ctx.ellipse(S * 0.30, -S * 0.02, S * 0.12, S * 0.09, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // nose
+    ctx.fillStyle = "#7a3b1a";
+    ctx.beginPath();
+    ctx.moveTo(S * 0.30, -S * 0.07);
+    ctx.lineTo(S * 0.35, -S * 0.10);
+    ctx.lineTo(S * 0.25, -S * 0.10);
+    ctx.closePath(); ctx.fill();
+    // smile
+    ctx.strokeStyle = "#7a3b1a"; ctx.lineWidth = S * 0.018;
+    ctx.beginPath();
+    ctx.moveTo(S * 0.30, -S * 0.02);
+    ctx.quadraticCurveTo(S * 0.30, S * 0.05, S * 0.22, S * 0.04);
+    ctx.moveTo(S * 0.30, -S * 0.02);
+    ctx.quadraticCurveTo(S * 0.30, S * 0.05, S * 0.38, S * 0.04);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // ---- love hearts floating from lion toward the fish ----
+  let loveHearts = [];
+  let heartTimer = 0;
+  function spawnLove() {
+    // before the hug, hearts drift from lion toward fish; after, they burst up between them
+    const ox = met ? (lion.x + fish.x) / 2 : lion.x;
+    const oy = met ? (lion.y + fish.y) / 2 : lion.y - lion.size * 0.2;
+    const spread = met ? (Math.random() - 0.5) * lion.size * 0.9 : 0;
+    loveHearts.push({
+      x: ox + spread, y: oy,
+      vx: met ? spread * 0.02 : (fish.x - lion.x) * 0.004,
+      vy: -18 - Math.random() * 16,
+      life: 0, ttl: 2.4 + Math.random() * 0.9,
+      s: lion.size * (0.05 + Math.random() * 0.05)
+    });
+  }
+  function tinyHeart(x, y, s, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = "rgba(255,70,120," + alpha.toFixed(3) + ")";
+    ctx.beginPath();
+    ctx.moveTo(0, 0.35);
+    ctx.bezierCurveTo(-0.5, -0.25, -1.1, 0.35, 0, 1.05);
+    ctx.bezierCurveTo(1.1, 0.35, 0.5, -0.25, 0, 0.35);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ---- romantic touches for when they meet ----
+  function drawAura(t, cxp, cyp) {
+    const pulse = reduce ? 1 : 0.9 + 0.1 * Math.sin(t * 1.6);
+    const R = Math.min(W, H) * 0.28 * pulse;
+    const g = ctx.createRadialGradient(cxp, cyp, R * 0.1, cxp, cyp, R);
+    g.addColorStop(0, "rgba(255,214,140,0.22)");
+    g.addColorStop(0.55, "rgba(255,170,90,0.08)");
+    g.addColorStop(1, "rgba(255,170,90,0)");
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cxp, cyp, R, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function drawRose(t, x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    // stem
+    ctx.strokeStyle = "#2f7d3a"; ctx.lineWidth = s * 0.09; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(0, s * 1.1); ctx.quadraticCurveTo(s * 0.1, s * 0.4, 0, 0); ctx.stroke();
+    // leaf
+    ctx.fillStyle = "#3a9a48";
+    ctx.beginPath();
+    ctx.ellipse(s * 0.22, s * 0.55, s * 0.22, s * 0.1, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+    // bloom — layered petals
+    for (let layer = 3; layer >= 1; layer--) {
+      const rr = s * 0.18 * layer;
+      ctx.fillStyle = layer === 1 ? "#ff5a7a" : (layer === 2 ? "#e8385c" : "#c81f45");
+      const petals = layer * 2 + 2;
+      ctx.beginPath();
+      for (let i = 0; i <= petals; i++) {
+        const a = (i / petals) * Math.PI * 2 + t * 0.2;
+        const wob = 1 + 0.18 * Math.sin(a * petals);
+        const px = Math.cos(a) * rr * wob;
+        const py = -s * 0.05 + Math.sin(a) * rr * wob * 0.9;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = "#ffd27a";
+    ctx.beginPath(); ctx.arc(0, -s * 0.05, s * 0.09, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function drawSparkles(t, cxp, cyp) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const a = t * 0.8 + (i / n) * Math.PI * 2;
+      const rad = Math.min(W, H) * (0.14 + 0.03 * Math.sin(t * 2 + i));
+      const x = cxp + Math.cos(a) * rad;
+      const y = cyp + Math.sin(a) * rad * 0.7;
+      const tw = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * 4 + i));
+      const s = Math.min(W, H) * 0.006 * (0.6 + tw);
+      ctx.fillStyle = "rgba(255,240,200," + (0.7 * tw).toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.moveTo(x, y - s * 2); ctx.lineTo(x + s * 0.5, y - s * 0.5);
+      ctx.lineTo(x + s * 2, y); ctx.lineTo(x + s * 0.5, y + s * 0.5);
+      ctx.lineTo(x, y + s * 2); ctx.lineTo(x - s * 0.5, y + s * 0.5);
+      ctx.lineTo(x - s * 2, y); ctx.lineTo(x - s * 0.5, y - s * 0.5);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ---- the lion blurts out a readable "يااااااااااااح" that floats up ----
+  const SHOUT = "يااااااااااااح";
+  function easeOutBack(x) {
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  }
+  function drawShout(t, appear) {
+    const pop = easeOutBack(Math.min(1, appear / 0.5));
+    if (pop <= 0) return;
+    // rise from the mouth, then gently float
+    const rise = Math.min(1, appear / 1.0);
+    const floaty = reduce ? 0 : Math.sin(t * 2) * lion.size * 0.06;
+    const wobble = reduce ? 0 : Math.sin(t * 2.4) * 0.05;
+    const fs = Math.max(20, lion.size * 0.4);
+
+    const x = lion.x + lion.size * 0.25;
+    const y = lion.y - lion.size * 0.55 - rise * lion.size * 0.55 + floaty;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(pop, pop);
+    ctx.rotate(wobble);
+    ctx.font = "800 " + fs + "px 'Segoe UI', 'Tahoma', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    // warm glow so it pops off the water
+    ctx.shadowColor = "rgba(255,150,60,0.9)";
+    ctx.shadowBlur = fs * 0.7;
+    // white outline for readability
+    ctx.lineWidth = Math.max(3, fs * 0.14);
+    ctx.strokeStyle = "#fff7ea";
+    ctx.strokeText(SHOUT, 0, 0);
+    ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+    // colored fill
+    const grd = ctx.createLinearGradient(0, -fs / 2, 0, fs / 2);
+    grd.addColorStop(0, "#ff8a3d");
+    grd.addColorStop(1, "#e8385c");
+    ctx.fillStyle = grd;
+    ctx.fillText(SHOUT, 0, 0);
+    ctx.restore();
+  }
+
+  let start = null;
+  function frame(now) {
+    if (start === null) { start = now; }
+    const t = (now - start) / 1000;
+    const dt = 1 / 60;
+
+    // water background gradient
+    const wg = ctx.createLinearGradient(0, 0, 0, H);
+    wg.addColorStop(0, "#0a5f86");
+    wg.addColorStop(0.45, "#064a6d");
+    wg.addColorStop(1, "#032638");
+    ctx.fillStyle = wg;
+    ctx.fillRect(0, 0, W, H);
+
+    // sun rays
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const rays = 5;
+    for (let i = 0; i < rays; i++) {
+      const rx = ((i + 0.5) / rays) * W + Math.sin(t * 0.3 + i) * 30;
+      const rw = W * 0.06;
+      const grd = ctx.createLinearGradient(rx, 0, rx, H);
+      grd.addColorStop(0, "rgba(180,230,255,0.10)");
+      grd.addColorStop(1, "rgba(180,230,255,0)");
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.moveTo(rx - rw, 0); ctx.lineTo(rx + rw, 0);
+      ctx.lineTo(rx + rw * 3, H); ctx.lineTo(rx - rw * 3, H);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+
+    // plankton
+    for (const p of plankton) {
+      const tw = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 1.5 + p.ph));
+      ctx.fillStyle = "rgba(190,235,255," + (0.25 * tw).toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // seaweed at bottom
+    for (const wd of weeds) {
+      ctx.strokeStyle = "hsla(" + wd.hue + ",55%,38%,0.85)";
+      ctx.lineWidth = wd.w;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(wd.x, H);
+      const seg = 6;
+      for (let s = 1; s <= seg; s++) {
+        const f = s / seg;
+        const sway = reduce ? 0 : Math.sin(t * 1.4 + wd.ph + f * 2) * wd.h * 0.14 * f;
+        ctx.lineTo(wd.x + sway, H - wd.h * f);
+      }
+      ctx.stroke();
+    }
+
+    // bubbles
+    for (const b of bubbles) {
+      if (!reduce) {
+        b.y -= b.sp * dt;
+        b.x += Math.sin(t * 2 + b.wob) * 0.4;
+        if (b.y < -10) { b.y = H + 10; b.x = Math.random() * W; }
+      }
+      ctx.strokeStyle = "rgba(200,240,255,0.5)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(200,240,255,0.08)";
+      ctx.fill();
+    }
+
+    // --- approach & hug: they swim toward each other and embrace ---
+    const meetY = H * 0.5;
+    const fishTargetX = W / 2 - fish.len * 0.5;
+    const lionTargetX = W / 2 + lion.size * 0.4;
+    fish.dir = 1;   // facing right, toward the lion
+    lion.dir = -1;  // facing left, toward the fish
+    if (!met) {
+      const ease = Math.min(1, dt * 0.35);
+      fish.x += (fishTargetX - fish.x) * ease;
+      fish.baseY += (meetY - fish.baseY) * ease;
+      lion.x += (lionTargetX - lion.x) * ease;
+      lion.baseY += (meetY - lion.baseY) * ease;
+      if (Math.abs(fish.x - fishTargetX) < W * 0.012 && Math.abs(lion.x - lionTargetX) < W * 0.012) met = true;
+    } else if (!reduce) {
+      // gentle "breathing" of the hug — lean in and out together
+      const lean = Math.sin(t * 1.5) * W * 0.006;
+      fish.x = fishTargetX + lean;
+      lion.x = lionTargetX - lean;
+      // hug for ~10s, then they part and the whole meeting repeats
+      hugTime += dt;
+      if (hugTime > 10) {
+        met = false; hugTime = 0; loveHearts = [];
+        resetFish(); resetLion();
+      }
+    }
+
+    // pulsing heart glows just above the embrace
+    drawHeart(t);
+
+    const midX = (fish.x + lion.x) / 2;
+    const midY = (fish.baseY + lion.baseY) / 2;
+    if (met) drawAura(t, midX, midY);
+
+    fish.y = fish.baseY + (reduce ? 0 : Math.sin(t * 2) * fish.len * 0.05);
+    drawFish(t);
+
+    lion.y = lion.baseY + (reduce ? 0 : Math.sin(t * 1.7) * lion.size * 0.05);
+
+    // once they meet, love bursts out
+    heartTimer += dt;
+    const rate = met ? 0.14 : 0.5;
+    if (!reduce && heartTimer > rate) { heartTimer = 0; spawnLove(); }
+    for (const lh of loveHearts) {
+      lh.life += dt;
+      lh.x += lh.vx; lh.y += lh.vy * dt;
+      lh.vx += (Math.sin(t * 3 + lh.y) * 0.3);
+    }
+    loveHearts = loveHearts.filter(lh => lh.life < lh.ttl);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const lh of loveHearts) {
+      const a = Math.max(0, 1 - lh.life / lh.ttl);
+      tinyHeart(lh.x, lh.y, lh.s * (0.8 + 0.4 * Math.sin(lh.life * 6)), a);
+    }
+    ctx.restore();
+
+    drawLion(t);
+
+    // once hugging: a rose between them + drifting sparkles of joy
+    if (met) {
+      drawSparkles(t, midX, midY);
+      drawShout(t, hugTime);
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener("resize", resize);
+  resize();
+  resetFish();
+  resetLion();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
